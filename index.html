@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure Download</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --chrome-bg: #dee1e6;
+    --tab-active: #ffffff;
+    --toolbar-bg: #f1f3f4;
+    --border: #c4c7cc;
+    --accent: #1a73e8;
+    --accent-hover: #1557b0;
+    --success: #188038;
+    --text: #202124;
+    --text-muted: #5f6368;
+    --page-bg: #f8f9fa;
+    --card-bg: #ffffff;
+    --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.15);
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #2d2d2d;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .browser-window {
+    width: 100%;
+    max-width: 1100px;
+    background: var(--chrome-bg);
+    border-radius: 10px 10px 0 0;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    overflow: hidden;
+    min-height: 85vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Title bar */
+  .title-bar {
+    height: 32px;
+    background: var(--chrome-bg);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    user-select: none;
+  }
+
+  .window-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .wc {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: filter 0.15s;
+  }
+  .wc:hover { filter: brightness(0.85); }
+  .wc-close { background: #ff5f57; }
+  .wc-min { background: #ffbd2e; }
+  .wc-max { background: #28c940; }
+
+  /* Tabs */
+  .tabs-bar {
+    display: flex;
+    align-items: flex-end;
+    padding: 0 8px;
+    background: var(--chrome-bg);
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    height: 34px;
+    background: var(--tab-active);
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+    color: var(--text);
+    cursor: default;
+    min-width: 180px;
+    max-width: 240px;
+    box-shadow: 2px 0 5px rgba(0,0,0,0.08);
+    position: relative;
+    user-select: none;
+  }
+
+  .tab-favicon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  .tab-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .tab-close {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .tab-close:hover { background: rgba(0,0,0,0.1); }
+
+  .tab-new {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--text-muted);
+    font-size: 18px;
+    cursor: pointer;
+    margin-left: 4px;
+    margin-bottom: 2px;
+  }
+  .tab-new:hover { background: rgba(0,0,0,0.08); }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    padding: 6px 12px;
+    gap: 4px;
+    background: var(--toolbar-bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .nav-btn:hover { background: rgba(0,0,0,0.08); }
+  .nav-btn:disabled { opacity: 0.35; cursor: default; }
+  .nav-btn:disabled:hover { background: transparent; }
+  .nav-btn svg { width: 16px; height: 16px; }
+
+  .address-bar-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    background: var(--card-bg);
+    border: 1px solid transparent;
+    border-radius: 20px;
+    padding: 0 12px;
+    height: 32px;
+    gap: 8px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    cursor: text;
+    min-width: 0;
+  }
+  .address-bar-wrap:hover { border-color: var(--border); }
+  .address-bar-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26,115,232,0.15);
+  }
+
+  .lock-icon { color: #188038; flex-shrink: 0; }
+  .lock-icon svg { width: 14px; height: 14px; }
+
+  .address-text {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    border: none;
+    background: transparent;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+    min-width: 0;
+  }
+
+  .reload-in-bar {
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .reload-in-bar:hover { background: rgba(0,0,0,0.06); }
+  .reload-in-bar svg { width: 14px; height: 14px; }
+
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Progress bar */
+  .page-progress {
+    height: 3px;
+    background: transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .page-progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  /* Page content */
+  .page-content {
+    flex: 1;
+    background: var(--page-bg);
+    overflow-y: auto;
+    padding: 40px 20px;
+  }
+
+  .content-wrap {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .hero-icon {
+    width: 64px;
+    height: 64px;
+    background: linear-gradient(135deg, #1a73e8, #0d47a1);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    box-shadow: 0 4px 16px rgba(26,115,232,0.35);
+  }
+
+  .hero-icon svg { width: 32px; height: 32px; color: white; }
+
+  .hero h1 {
+    font-size: clamp(20px, 4vw, 28px);
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    letter-spacing: -0.3px;
+  }
+
+  .hero p {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  /* Progress steps overview */
+  .steps-overview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 36px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .step-dot-wrap {
+    display: flex;
+    align-items: center;
+  }
+
+  .step-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    border: 2px solid var(--border);
+    background: white;
+    color: var(--text-muted);
+    transition: all 0.4s;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+  }
+  .step-dot.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #e8f0fe;
+    box-shadow: 0 0 0 4px rgba(26,115,232,0.15);
+  }
+  .step-dot.done {
+    border-color: var(--success);
+    background: #e6f4ea;
+    color: var(--success);
+  }
+
+  .step-line {
+    height: 2px;
+    width: 60px;
+    background: var(--border);
+    transition: background 0.4s;
+    flex-shrink: 0;
+  }
+  .step-line.done { background: var(--success); }
+
+  @media(max-width: 480px) {
+    .step-line { width: 30px; }
+    .step-dot { width: 28px; height: 28px; font-size: 11px; }
+  }
+
+  /* Step cards */
+  .step-card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 28px;
+    margin-bottom: 16px;
+    transition: all 0.4s ease;
+    border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .step-card.locked {
+    opacity: 0.5;
+    pointer-events: none;
+    filter: grayscale(0.3);
+  }
+  .step-card.active {
+    border-color: rgba(26,115,232,0.3);
+    box-shadow: 0 4px 20px rgba(26,115,232,0.12);
+  }
+  .step-card.completed {
+    border-color: rgba(24,128,56,0.3);
+    background: #fafffe;
+  }
+
+  .step-card-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .step-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 700;
+    background: #e8f0fe;
+    color: var(--accent);
+    transition: all 0.3s;
+  }
+  .step-card.completed .step-badge {
+    background: #e6f4ea;
+    color: var(--success);
+  }
+
+  .step-card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .step-card-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.5;
+  }
+
+  .step-lock-overlay {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    color: var(--text-muted);
+    opacity: 0.5;
+  }
+  .step-lock-overlay svg { width: 18px; height: 18px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    position: relative;
+    overflow: hidden;
+    letter-spacing: 0.2px;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 2px 8px rgba(26,115,232,0.4);
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    box-shadow: 0 4px 16px rgba(26,115,232,0.5);
+    transform: translateY(-1px);
+  }
+
+  .btn-success {
+    background: var(--success);
+    color: white;
+    box-shadow: 0 2px 8px rgba(24,128,56,0.4);
+  }
+  .btn-success:hover {
+    background: #137030;
+    box-shadow: 0 4px 16px rgba(24,128,56,0.5);
+    transform: translateY(-1px);
+  }
+
+  .btn-download {
+    background: linear-gradient(135deg, #1a73e8, #0d47a1);
+    color: white;
+    font-size: 16px;
+    padding: 14px 36px;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(26,115,232,0.45);
+    animation: glow-pulse 2.5s ease-in-out infinite;
+  }
+  .btn-download:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(26,115,232,0.6);
+  }
+
+  @keyframes glow-pulse {
+    0%, 100% { box-shadow: 0 4px 20px rgba(26,115,232,0.45); }
+    50% { box-shadow: 0 4px 30px rgba(26,115,232,0.7); }
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+  }
+  .btn-outline:hover { background: #e8f0fe; }
+
+  .btn svg { width: 16px; height: 16px; }
+
+  /* Status message */
+  .status-msg {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 14px;
+    animation: fadeIn 0.3s ease;
+  }
+  .status-msg.checking {
+    background: #e8f0fe;
+    color: var(--accent);
+  }
+  .status-msg.done {
+    background: #e6f4ea;
+    color: var(--success);
+  }
+  .status-msg svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Spinner */
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(26,115,232,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Countdown */
+  .countdown-wrap {
+    text-align: center;
+    padding: 24px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    margin-top: 14px;
+  }
+  .countdown-ring {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 12px;
+  }
+  .countdown-ring svg { transform: rotate(-90deg); }
+  .countdown-ring circle {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .ring-bg { stroke: #e0e0e0; }
+  .ring-progress {
+    stroke: var(--accent);
+    stroke-dasharray: 220;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear;
+  }
+  .countdown-number {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .countdown-label {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* Final unlock card */
+  .final-card {
+    background: linear-gradient(135deg, #e8f0fe 0%, #f0f4ff 100%);
+    border: 1px solid rgba(26,115,232,0.2);
+    border-radius: 14px;
+    padding: 36px;
+    text-align: center;
+    margin-top: 8px;
+  }
+  .final-card h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .final-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #323232;
+    color: white;
+    padding: 14px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.3);
+    z-index: 1000;
+    transform: translateX(120%);
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    max-width: 320px;
+  }
+  .toast.show { transform: translateX(0); }
+  .toast-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #4caf50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .toast-icon svg { width: 12px; height: 12px; color: white; }
+
+  /* Completed overlay */
+  .completed-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #e6f4ea;
+    color: var(--success);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-top: 8px;
+  }
+  .completed-badge svg { width: 13px; height: 13px; }
+
+  /* Shimmer loading */
+  @keyframes shimmer {
+    0% { background-position: -200% center; }
+    100% { background-position: 200% center; }
+  }
+  .shimmer-text {
+    background: linear-gradient(90deg, var(--accent) 25%, #4a9eff 50%, var(--accent) 75%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shimmer 1.8s linear infinite;
+    font-weight: 600;
+  }
+
+  /* Fake URL transition */
+  .url-transition { transition: all 0.3s ease; }
+
+  /* Global progress bar */
+  .global-progress {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--card-bg);
+    padding: 10px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    margin: -40px -20px 32px;
+    padding-top: 16px;
+  }
+  .gp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .gp-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .gp-pct {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .gp-bar-bg {
+    height: 6px;
+    background: #e0e0e0;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .gp-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #4a9eff);
+    border-radius: 3px;
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* Hidden */
+  .hidden { display: none !important; }
+
+  /* Responsive */
+  @media(max-width: 640px) {
+    .page-content { padding: 24px 14px; }
+    .step-card { padding: 20px 16px; }
+    .final-card { padding: 24px 16px; }
+    .toolbar { gap: 2px; padding: 6px 8px; }
+    .tab { min-width: 140px; padding: 0 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="browser-window">
+  <!-- Title bar -->
+  <div class="title-bar">
+    <div class="window-controls">
+      <div class="wc wc-close"></div>
+      <div class="wc wc-min"></div>
+      <div class="wc wc-max"></div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-bar">
+    <div class="tab">
+      <svg class="tab-favicon" viewBox="0 0 16 16" fill="none">
+        <rect width="16" height="16" rx="3" fill="#1a73e8"/>
+        <path d="M4 8.5L6.5 11L12 5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="tab-title">Secure Download</span>
+      <div class="tab-close">×</div>
+    </div>
+    <div class="tab-new">+</div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="nav-btn" disabled title="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button class="nav-btn" disabled title="Forward">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+    <button class="nav-btn" id="reloadBtn" title="Reload" onclick="animateReload()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+    </button>
+    <div class="address-bar-wrap" onclick="document.getElementById('urlInput').focus()">
+      <span class="lock-icon">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM12 17a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>
+      </span>
+      <input id="urlInput" class="address-text" value="https://secure-access.net/download/verify" readonly spellcheck="false"/>
+      <span class="reload-in-bar" onclick="animateReload()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </span>
+    </div>
+    <div class="toolbar-actions">
+      <button class="nav-btn" title="Bookmark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="nav-btn" title="Extensions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/></svg>
+      </button>
+      <button class="nav-btn" title="Menu">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Page-level loading bar -->
+  <div class="page-progress">
+    <div class="page-progress-bar" id="pageProgressBar"></div>
+  </div>
+
+  <!-- Page Content -->
+  <div class="page-content">
+    <div class="content-wrap">
+
+      <!-- Global progress -->
+      <div class="global-progress">
+        <div class="gp-header">
+          <span class="gp-label">Verification Progress</span>
+          <span class="gp-pct" id="globalPct">0%</span>
+        </div>
+        <div class="gp-bar-bg">
+          <div class="gp-bar-fill" id="globalBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Hero -->
+      <div class="hero">
+        <div class="hero-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <h1>Unlock Your Download</h1>
+        <p>Complete the steps below to verify access and download your file securely.</p>
+      </div>
+
+      <!-- Steps overview dots -->
+      <div class="steps-overview">
+        <div class="step-dot-wrap">
+          <div class="step-dot active" id="dot1">1</div>
+        </div>
+        <div class="step-line" id="line1"></div>
+        <div class="step-dot-wrap">
+          <div class="step-dot" id="dot2">2</div>
+        </div>
+        <div class="step-line" id="line2"></div>
+        <div class="step-dot-wrap">
+          <div class="step-dot" id="dot3">3</div>
+        </div>
+        <div class="step-line" id="line3"></div>
+        <div class="step-dot-wrap">
+          <div class="step-dot" id="dot4">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 1 -->
+      <div class="step-card active" id="stepCard1">
+        <div class="step-card-header">
+          <div class="step-badge" id="badge1">1</div>
+          <div>
+            <div class="step-card-title">Subscribe to Continue</div>
+            <div class="step-card-desc">Join our channel to get access to exclusive downloads and updates.</div>
+          </div>
+        </div>
+        <div id="step1Action">
+          <button class="btn btn-primary" id="btn1" onclick="handleStep1()">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            Subscribe to Continue
+          </button>
+        </div>
+        <div id="step1Status" class="hidden"></div>
+        <div id="step1Done" class="hidden">
+          <div class="completed-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Subscription Verified
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="step-card locked" id="stepCard2">
+        <div class="step-lock-overlay" id="lock2">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM12 17a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>
+        </div>
+        <div class="step-card-header">
+          <div class="step-badge" id="badge2">2</div>
+          <div>
+            <div class="step-card-title">Like the Video</div>
+            <div class="step-card-desc">Like our video to confirm your interest and unlock the next step.</div>
+          </div>
+        </div>
+        <div id="step2Action">
+          <button class="btn btn-primary" id="btn2" onclick="handleStep2()">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+            Like Video to Continue
+          </button>
+        </div>
+        <div id="step2Status" class="hidden"></div>
+        <div id="step2Done" class="hidden">
+          <div class="completed-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Like Status Confirmed
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="step-card locked" id="stepCard3">
+        <div class="step-lock-overlay" id="lock3">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM12 17a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>
+        </div>
+        <div class="step-card-header">
+          <div class="step-badge" id="badge3">3</div>
+          <div>
+            <div class="step-card-title">Wait for Verification</div>
+            <div class="step-card-desc">Our system needs a moment to verify your access. Please wait for the timer.</div>
+          </div>
+        </div>
+        <div id="step3Countdown" class="hidden">
+          <div class="countdown-wrap">
+            <div class="countdown-ring">
+              <svg width="80" height="80" viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="35"/>
+                <circle class="ring-progress" id="ringCircle" cx="40" cy="40" r="35"/>
+              </svg>
+              <div class="countdown-number" id="countdownNum">20</div>
+            </div>
+            <div class="countdown-label" id="countdownLabel">Verifying access...</div>
+          </div>
+        </div>
+        <div id="step3SecondCountdown" class="hidden">
+          <div class="countdown-wrap">
+            <div class="countdown-ring">
+              <svg width="80" height="80" viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="35"/>
+                <circle class="ring-progress" id="ringCircle2" cx="40" cy="40" r="35"/>
+              </svg>
+              <div class="countdown-number" id="countdownNum2">10</div>
+            </div>
+            <div class="countdown-label">Finalizing verification...</div>
+          </div>
+        </div>
+        <div id="step3ContinueBtn" class="hidden" style="margin-top:14px">
+          <button class="btn btn-outline" onclick="handleStep3Continue()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+            Continue
+          </button>
+        </div>
+        <div id="step3Done" class="hidden">
+          <div class="completed-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Verification Complete
+          </div>
+        </div>
+      </div>
+
+      <!-- Final unlock -->
+      <div class="step-card locked" id="finalCard" style="border-radius:14px">
+        <div class="step-lock-overlay" id="lockFinal">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM12 17a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>
+        </div>
+        <div id="finalLocked" style="text-align:center;padding:20px 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#c4c7cc" stroke-width="1.5" width="48" height="48" style="margin:0 auto 12px;display:block">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <p style="font-size:14px;color:var(--text-muted)">Complete all steps to unlock your download</p>
+        </div>
+        <div id="finalUnlocked" class="hidden" style="text-align:center;padding:12px 0">
+          <div style="margin-bottom:16px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="1.5" width="48" height="48" style="margin:0 auto 12px;display:block">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <div style="font-size:20px;font-weight:700;color:var(--text);margin-bottom:6px">Access Granted!</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:24px">All verification steps complete. Your file is ready.</div>
+          </div>
+          <button class="btn btn-download" onclick="handleDownload()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download Project
+          </button>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:12px;display:flex;align-items:center;justify-content:center;gap:4px">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM12 17a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>
+            Secure encrypted download
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast">
+  <div class="toast-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+  </div>
+  <div id="toastMsg">Access Granted!</div>
+</div>
+
+<script>
+const SUBSCRIBE_URL = 'https://www.youtube.com/channel/UC1jwXXcJZVSXOvws1uY_ItQ'; // Replace with your subscribe link
+const VIDEO_URL = 'https://youtube.com/shorts/S6i6086ygbc?feature=share'; // Replace with your video link
+const DOWNLOAD_URL = 'https://www.mediafire.com/file/79l6wimte15g2iw/horror_escape_room.rar/file'; // Replace with your file download link
+
+const CIRCUMFERENCE = 2 * Math.PI * 35; // ≈ 219.9
+
+let currentStep = 1;
+const urls = [
+  'https://secure-access.net/download/verify',
+  'https://secure-access.net/download/verify?sub=1',
+  'https://secure-access.net/download/verify?sub=1&like=1',
+  'https://secure-access.net/download/verify?token=granting...',
+  'https://secure-access.net/download/unlocked?access=granted'
+];
+
+function setUrl(idx) {
+  const input = document.getElementById('urlInput');
+  input.style.opacity = '0.4';
+  setTimeout(() => {
+    input.value = urls[idx] || urls[urls.length-1];
+    input.style.opacity = '1';
+  }, 150);
+}
+
+function updateProgress(pct) {
+  document.getElementById('globalBar').style.width = pct + '%';
+  document.getElementById('globalPct').textContent = pct + '%';
+  document.getElementById('pageProgressBar').style.width = pct + '%';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function markDotDone(n) {
+  const dot = document.getElementById('dot' + n);
+  dot.classList.remove('active');
+  dot.classList.add('done');
+  dot.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg>';
+  if (document.getElementById('line' + n)) {
+    document.getElementById('line' + n).classList.add('done');
+  }
+}
+
+function markDotActive(n) {
+  const dot = document.getElementById('dot' + n);
+  dot.classList.add('active');
+}
+
+function unlockCard(id) {
+  const card = document.getElementById(id);
+  card.classList.remove('locked');
+  card.classList.add('active');
+  card.style.animation = 'fadeIn 0.4s ease';
+}
+
+function completeCard(id) {
+  const card = document.getElementById(id);
+  card.classList.remove('active');
+  card.classList.add('completed');
+}
+
+function animateReload() {
+  const btn = document.getElementById('reloadBtn');
+  btn.style.animation = 'spin 0.5s linear';
+  setTimeout(() => btn.style.animation = '', 500);
+}
+
+function makeStatusChecking(el, msg) {
+  el.className = 'status-msg checking';
+  el.innerHTML = '<div class="spinner"></div><span class="shimmer-text">' + msg + '</span>';
+  el.classList.remove('hidden');
+}
+
+function makeStatusDone(el, msg) {
+  el.className = 'status-msg done';
+  el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg><span>' + msg + '</span>';
+}
+
+// Step 1
+function handleStep1() {
+  window.open(SUBSCRIBE_URL, '_blank');
+  const btn = document.getElementById('btn1');
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+  btn.style.cursor = 'not-allowed';
+  const status = document.getElementById('step1Status');
+  makeStatusChecking(status, 'Verifying subscription...');
+  setUrl(1);
+  animatePageLoad();
+
+  setTimeout(() => {
+    makeStatusDone(status, 'Subscription confirmed');
+    document.getElementById('step1Action').style.display = 'none';
+    document.getElementById('step1Done').classList.remove('hidden');
+    markDotDone(1);
+    markDotActive(2);
+    completeCard('stepCard1');
+    unlockCard('stepCard2');
+    document.getElementById('lock2').style.display = 'none';
+    updateProgress(33);
+    showToast('Step 1 complete — Subscription verified!');
+  }, 5000);
+}
+
+// Step 2
+function handleStep2() {
+  window.open(VIDEO_URL, '_blank');
+  const btn = document.getElementById('btn2');
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+  btn.style.cursor = 'not-allowed';
+  const status = document.getElementById('step2Status');
+  makeStatusChecking(status, 'Checking like status...');
+  setUrl(2);
+  animatePageLoad();
+
+  setTimeout(() => {
+    makeStatusDone(status, 'Like status confirmed');
+    document.getElementById('step2Action').style.display = 'none';
+    document.getElementById('step2Done').classList.remove('hidden');
+    markDotDone(2);
+    markDotActive(3);
+    completeCard('stepCard2');
+    unlockCard('stepCard3');
+    document.getElementById('lock3').style.display = 'none';
+    updateProgress(66);
+    showToast('Step 2 complete — Like confirmed!');
+    startCountdown20();
+  }, 5000);
+}
+
+// Step 3 – countdown 20s
+function startCountdown20() {
+  const wrap = document.getElementById('step3Countdown');
+  wrap.classList.remove('hidden');
+  const numEl = document.getElementById('countdownNum');
+  const ringEl = document.getElementById('ringCircle');
+  ringEl.style.strokeDasharray = CIRCUMFERENCE;
+  ringEl.style.strokeDashoffset = 0;
+  let t = 20;
+  numEl.textContent = t;
+  const interval = setInterval(() => {
+    t--;
+    numEl.textContent = t;
+    const offset = CIRCUMFERENCE * (1 - t/20);
+    ringEl.style.strokeDashoffset = offset;
+    if (t <= 0) {
+      clearInterval(interval);
+      wrap.classList.add('hidden');
+      document.getElementById('step3ContinueBtn').classList.remove('hidden');
+      document.getElementById('countdownLabel').textContent = 'Verifying access...';
+    }
+  }, 1000);
+}
+
+function handleStep3Continue() {
+  document.getElementById('step3ContinueBtn').classList.add('hidden');
+  const wrap2 = document.getElementById('step3SecondCountdown');
+  wrap2.classList.remove('hidden');
+  setUrl(3);
+  animatePageLoad();
+  const numEl = document.getElementById('countdownNum2');
+  const ringEl = document.getElementById('ringCircle2');
+  ringEl.style.strokeDasharray = CIRCUMFERENCE;
+  ringEl.style.strokeDashoffset = 0;
+  let t = 10;
+  numEl.textContent = t;
+  const interval = setInterval(() => {
+    t--;
+    numEl.textContent = t;
+    const offset = CIRCUMFERENCE * (1 - t/10);
+    ringEl.style.strokeDashoffset = offset;
+    if (t <= 0) {
+      clearInterval(interval);
+      wrap2.classList.add('hidden');
+      document.getElementById('step3Done').classList.remove('hidden');
+      markDotDone(3);
+      markDotActive(4);
+      completeCard('stepCard3');
+      unlockFinal();
+    }
+  }, 1000);
+}
+
+function unlockFinal() {
+  setUrl(4);
+  updateProgress(100);
+  document.getElementById('lockFinal').style.display = 'none';
+  document.getElementById('finalLocked').classList.add('hidden');
+  const card = document.getElementById('finalCard');
+  card.classList.remove('locked');
+  card.classList.add('active');
+  document.getElementById('finalUnlocked').classList.remove('hidden');
+  const dot4 = document.getElementById('dot4');
+  dot4.classList.add('done');
+  dot4.style.background = '#e6f4ea';
+  dot4.style.borderColor = '#188038';
+  dot4.style.color = '#188038';
+  showToast('Access Granted — Download ready!');
+
+  setTimeout(() => {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 300);
+}
+
+function handleDownload() {
+  const url = DOWNLOAD_URL;
+  if (url === '#') {
+    showToast('Replace DOWNLOAD_URL with your file link!');
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  a.click();
+  showToast('Download started!');
+}
+
+function animatePageLoad() {
+  const bar = document.getElementById('pageProgressBar');
+  bar.style.width = '0%';
+  bar.style.transition = 'none';
+  setTimeout(() => {
+    bar.style.transition = 'width 0.4s ease';
+    bar.style.width = '70%';
+    setTimeout(() => { bar.style.width = '100%'; setTimeout(() => { bar.style.width = '0%'; bar.style.transition = 'none'; }, 500); }, 600);
+  }, 50);
+}
+
+// Init
+document.getElementById('ringCircle') && (document.getElementById('ringCircle').style.strokeDasharray = CIRCUMFERENCE);
+document.getElementById('ringCircle2') && (document.getElementById('ringCircle2').style.strokeDasharray = CIRCUMFERENCE);
+updateProgress(0);
+</script>
+</body>
+</html>
